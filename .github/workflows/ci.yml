@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: product
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -59,12 +60,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
       - name: 検査する段階を決める
         id: stages
-        # 判定記録 gates/gate-<n>.md がある段階と、PR の作業ブランチ stage-<n> の段階（.ccsdd/docs/gates.md の 1 節）
+        # 判定記録 gates/gate-<n>.md がある段階と、PR の作業ブランチ stage-<n> の段階（.ccsdd/docs/gates.md の「PR ごとの検査」）
         env:
           HEAD_REF: ${{ github.head_ref }}
         run: |
