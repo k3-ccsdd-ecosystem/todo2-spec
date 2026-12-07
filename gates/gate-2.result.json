@@ -8,8 +8,8 @@
   "gate": "GATE-2",
   "title": "UX 承認",
   "mode": "artifacts",
-  "checkedAt": "2026-11-29T18:06:17.735Z",
-  "commit": "1dfe00d6e1fb26d3f56cf7054af40001e376114c",
+  "checkedAt": "2026-12-07T11:21:08.221Z",
+  "commit": "b657a91412f1f010aedbf0263c5240e2820a538b",
   "dirty": false,
   "rules": "stage-2.json",
   "passed": true,
@@ -25,7 +25,7 @@
   "checks": [
     {
       "id": "artifact:personas",
-      "title": "2-1 ペルソナとジャーニー",
+      "title": "2-1 ペルソナ、ジャーニー",
       "subitem": "2-1",
       "target": "docs/02-ux/personas.md",
       "status": "pass",
@@ -130,6 +130,7 @@
       "US-1-AC2",
       "US-2-AC1",
       "US-2-AC2",
+      "US-2-AC3",
       "US-3-AC1",
       "US-3-AC2",
       "US-4-AC1",
