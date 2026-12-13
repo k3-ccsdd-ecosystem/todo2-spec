@@ -7681,6 +7681,22 @@ function checkTableIn(doc, file, t, section, ctx) {
       }
     }
   }
+  for (const [column, patterns] of Object.entries(t.patterns ?? {})) {
+    const i = col(column);
+    if (i < 0) {
+      missingColumn(column);
+      continue;
+    }
+    for (const row of table.rows) {
+      const v = row.cells[i] ?? "";
+      if (v === "" || patterns.some((p) => new RegExp(p, "u").test(v))) continue;
+      err(
+        "table.cell.invalid",
+        `節「${name}」の表の列「${column}」の値「${v}」が形式 ${patterns.join(" / ")} のどれにも合いません`,
+        row.line
+      );
+    }
+  }
   for (const [column, kinds] of Object.entries(t.kinds ?? {})) {
     const i = col(column);
     if (i < 0) {
@@ -7693,9 +7709,15 @@ function checkTableIn(doc, file, t, section, ctx) {
       if (v === "") continue;
       const instead = t.kindsOrValues?.[column] ?? [];
       if (instead.includes(v)) continue;
+      const patterns = t.kindsOrPatterns?.[column] ?? [];
+      if (patterns.some((p) => new RegExp(p, "u").test(v))) continue;
       const found = ctx.ids.tokens(file, [v]).some((tk) => tk.kind && kinds.includes(tk.kind));
       if (!found) {
-        const or = instead.length > 0 ? `（または「${instead.join("」か「")}」）` : "";
+        const alternatives = [
+          ...instead.map((w) => `「${w}」`),
+          ...patterns.map((p) => `正規表現 ${p} に合う値`)
+        ];
+        const or = alternatives.length > 0 ? `（または${alternatives.join("か")}）` : "";
         err(
           "table.cell.kind",
           `節「${name}」の表の列「${column}」に ${kinds.join(" / ")} の ID がありません${or}`,
@@ -7744,6 +7766,27 @@ function checkTableIn(doc, file, t, section, ctx) {
       if (banned !== void 0) {
         err("table.cell.invalid", `${at}を「${banned}」にできません`, row.line);
       }
+      if (r.pattern !== void 0 && !new RegExp(r.pattern, "u").test(v)) {
+        err("table.cell.invalid", `${at}の値「${v}」が形式 ${r.pattern} に合いません`, row.line);
+      }
+    }
+  }
+  for (const w of t.warnRows ?? []) {
+    const ki = col(w.key.column);
+    if (ki < 0) {
+      missingColumn(w.key.column);
+      continue;
+    }
+    for (const row of table.rows) {
+      if (unquoteCell(row.cells[ki] ?? "") !== w.key.equals) continue;
+      const shown = w.columns.map((c) => `${c}「${row.cells[col(c)] ?? ""}」`).join("、");
+      findings.push({
+        code: "table.row.warning",
+        severity: "warning",
+        message: `${w.message}（節「${name}」の表の「${w.key.equals}」の行）: ${shown}`,
+        file,
+        line: row.line
+      });
     }
   }
   if (t.rowsFrom && ctx.root !== void 0) {
@@ -8841,7 +8884,7 @@ function checkTokens(root, rule) {
       findings.push({
         code: "file.missing",
         severity: "error",
-        message: `暗い配色のファイル ${darkFile} がありません（${dark.when.file} の「${dark.when.key.equals}」が「${dark.when.equals}」）`,
+        message: `ダークモードのファイル ${darkFile} がありません（${dark.when.file} の「${dark.when.key.equals}」が「${dark.when.equals}」）`,
         file: darkFile
       });
       continue;
@@ -18414,7 +18457,25 @@ function validateStageKeys(rules, problems) {
     if (a.path === void 0 === (a.files === void 0)) {
       problems.push(`成果物 ${a.id} に path か files のどちらか一方が必要です`);
     }
-    for (const t of a.tables ?? []) kinds.push(...Object.values(t.kinds ?? {}).flat());
+    for (const t of a.tables ?? []) {
+      kinds.push(...Object.values(t.kinds ?? {}).flat());
+      const regexes = [
+        ...Object.values(t.kindsOrPatterns ?? {}).flat().map((p) => ["kindsOrPatterns", p]),
+        ...Object.values(t.patterns ?? {}).flat().map((p) => ["patterns", p]),
+        ...(t.rowValues ?? []).flatMap(
+          (r) => r.pattern === void 0 ? [] : [["rowValues[].pattern", r.pattern]]
+        )
+      ];
+      for (const [key, p] of regexes) {
+        try {
+          new RegExp(p, "u");
+        } catch {
+          problems.push(
+            `成果物 ${a.id} の節 ${t.section} の ${key} が正規表現として読めません: ${p}`
+          );
+        }
+      }
+    }
   }
   for (const i of rules.inputs ?? []) {
     if (typeof i.path !== "string" || typeof i.subitem !== "string" || !Array.isArray(i.required)) {
@@ -18573,7 +18634,7 @@ function idChecks(root, p, scopes, gate) {
   const format = scan.allTokens.filter((t) => t.kind === null).map((t) => ({
     code: "id.format",
     severity: "error",
-    message: `ID の形式が不正です: ${t.id}（形式は .ccsdd/docs/ids.md）`,
+    message: `ID の形式が不正です: ${t.id}（形式は .ccsdd/docs/reference/process/ids.md）`,
     file: t.file,
     line: t.line
   }));
@@ -19149,7 +19210,7 @@ function summaryMarkdown(result) {
   if (warned.length > 0) {
     lines.push(
       "",
-      `再判定が要る段階: ${warned.join(", ")}。この PR の失敗にはしない。段階に共通の進め方（.ccsdd/docs/stages/README.md）の「再判定」で再判定する`
+      `再判定が要る段階: ${warned.join(", ")}。この PR の失敗にはしない。段階に共通の進め方（.ccsdd/docs/reference/process/common.md）の「再判定」で再判定する`
     );
   }
   return `${lines.join("\n")}
